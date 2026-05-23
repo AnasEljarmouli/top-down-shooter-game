@@ -3,255 +3,48 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Tic Tac Toe with Sound</title>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            height: 100vh;
-            margin: 0;
-            background-color: #f5f5f5;
-        }
-        h1 {
-            color: #333;
-        }
-        #board {
-            display: grid;
-            grid-template-columns: repeat(3, 100px);
-            grid-template-rows: repeat(3, 100px);
-            gap: 5px;
-            margin-bottom: 20px;
-        }
-        .cell {
-            width: 100px;
-            height: 100px;
-            background-color: #fff;
-            border: 2px solid #333;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 2rem;
-            font-weight: bold;
-            cursor: pointer;
-            transition: background-color 0.2s, transform 0.1s;
-        }
-        .cell:hover {
-            background-color: #e0e0e0;
-            transform: scale(1.05);
-        }
-        .cell:active {
-            transform: scale(0.95);
-        }
-        .cell.x {
-            color: #e74c3c;
-        }
-        .cell.o {
-            color: #3498db;
-        }
-        #message {
-            font-size: 1.2rem;
-            margin-bottom: 10px;
-            min-height: 2rem;
-        }
-        #resetBtn {
-            padding: 10px 20px;
-            font-size: 1rem;
-            background-color: #2ecc71;
-            color: white;
-            border: none;
-            border-radius: 5px;
-            cursor: pointer;
-            transition: background-color 0.2s;
-        }
-        #resetBtn:hover {
-            background-color: #27ae60;
-        }
-        .sound-indicator {
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            background-color: rgba(0, 0, 0, 0.7);
-            color: white;
-            padding: 5px 10px;
-            border-radius: 3px;
-            font-size: 0.9rem;
-        }
-    </style>
+    <title>Top-Down Shooter</title>
+    <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-    <h1>Tic Tac Toe</h1>
-    <div id="message">Player X's turn</div>
-    <div id="board"></div>
-    <button id="resetBtn">Reset Game</button>
-    <div class="sound-indicator" id="soundIndicator">Sound: On</div>
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+        <div id="ui-overlay">
+            <div id="menu-screen">
+                <h1>TOP-DOWN SHOOTER</h1>
+                <button id="startBtn">Start Game</button>
+                <div id="instructions">
+                    <h2>How to Play:</h2>
+                    <p>• Move with Arrow Keys or WASD</p>
+                    <p>• Aim with Mouse</p>
+                    <p>• Click to Shoot</p>
+                    <p>• Survive as long as you can!</p>
+                </div>
+            </div>
+            <div id="hud">
+                <div id="health">Health: <span id="healthValue">100</span></div>
+                <div id="score">Score: <span id="scoreValue">0</span></div>
+                <div id="level">Level: <span id="levelValue">1</span></div>
+            </div>
+            <div id="game-over-screen" style="display: none;">
+                <h2>Game Over</h2>
+                <p>Final Score: <span id="finalScore">0</span></p>
+                <button id="restartBtn">Play Again</button>
+            </div>
+            <div id="level-complete-screen" style="display: none;">
+                <h2>Level Complete!</h2>
+                <p>Level <span id="completedLevel">1</span> cleared!</p>
+                <button id="nextLevelBtn">Next Level</button>
+            </div>
+        </div>
+    </div>
 
-    <script>
-        const board = document.getElementById('board');
-        const message = document.getElementById('message');
-        const resetBtn = document.getElementById('resetBtn');
-        const soundIndicator = document.getElementById('soundIndicator');
-
-        let currentPlayer = 'X';
-        let gameState = ['', '', '', '', '', '', '', '', ''];
-        let gameActive = true;
-        let soundEnabled = true;
-
-        const winConditions = [
-            [0, 1, 2],
-            [3, 4, 5],
-            [6, 7, 8],
-            [0, 3, 6],
-            [1, 4, 7],
-            [2, 5, 8],
-            [0, 4, 8],
-            [2, 4, 6]
-        ];
-
-        // Audio context for sound generation
-        let audioContext = null;
-
-        function getAudioContext() {
-            if (!audioContext) {
-                audioContext = new (window.AudioContext || window.webkitAudioContext)();
-            }
-            return audioContext;
-        }
-
-        function playSound(type) {
-            if (!soundEnabled) return;
-
-            try {
-                const context = getAudioContext();
-                const oscillator = context.createOscillator();
-                const gainNode = context.createGain();
-
-                oscillator.connect(gainNode);
-                gainNode.connect(context.destination);
-
-                // Different sounds for different events
-                switch(type) {
-                    case 'click':
-                        oscillator.frequency.value = 440; // A4
-                        gainNode.gain.setValueAtTime(0.1, context.currentTime);
-                        gainNode.gain.exponentialRampToValueAtTime(0.01, context.currentTime + 0.1);
-                        break;
-                    case 'win':
-                        oscillator.frequency.value = 880; // A5
-                        gainNode.gain.setValueAtTime(0.2, context.currentTime);
-                        gainNode.gain.exponentialRampToValueAtTime(0.01, context.currentTime + 0.3);
-                        break;
-                    case 'draw':
-                        oscillator.frequency.value = 660; // E5
-                        gainNode.gain.setValueAtTime(0.15, context.currentTime);
-                        gainNode.gain.exponentialRampToValueAtTime(0.01, context.currentTime + 0.2);
-                        break;
-                    case 'reset':
-                        oscillator.frequency.value = 220; // A3
-                        gainNode.gain.setValueAtTime(0.1, context.currentTime);
-                        gainNode.gain.exponentialRampToValueAtTime(0.01, context.currentTime + 0.2);
-                        break;
-                }
-
-                oscillator.start();
-                oscillator.stop(context.currentTime + 0.5);
-            } catch (e) {
-                // In case audio context creation fails (e.g., user interaction required)
-                console.log("Audio playback not available:", e.message);
-            }
-        }
-
-        function handleCellClick(clickedCellEvent) {
-            const clickedCell = clickedCellEvent.target;
-            const clickedCellIndex = parseInt(clickedCell.getAttribute('data-index'));
-
-            if (gameState[clickedCellIndex] !== '' || !gameActive) {
-                return;
-            }
-
-            gameState[clickedCellIndex] = currentPlayer;
-            clickedCell.textContent = currentPlayer;
-            clickedCell.classList.add(currentPlayer.toLowerCase());
-
-            // Play click sound
-            playSound('click');
-
-            checkResult();
-        }
-
-        function checkResult() {
-            let roundWon = false;
-            for (let i = 0; i < winConditions.length; i++) {
-                const winCondition = winConditions[i];
-                let a = gameState[winCondition[0]];
-                let b = gameState[winCondition[1]];
-                let c = gameState[winCondition[2]];
-                if (a === '' || b === '' || c === '') {
-                    continue;
-                }
-                if (a === b && b === c) {
-                    roundWon = true;
-                    break;
-                }
-            }
-
-            if (roundWon) {
-                message.textContent = `Player ${currentPlayer} wins!`;
-                gameActive = false;
-                playSound('win');
-                return;
-            }
-
-            let roundDraw = !gameState.includes('');
-            if (roundDraw) {
-                message.textContent = 'Game ended in a draw!';
-                gameActive = false;
-                playSound('draw');
-                return;
-            }
-
-            currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
-            message.textContent = `Player ${currentPlayer}'s turn`;
-        }
-
-        function resetGame() {
-            currentPlayer = 'X';
-            gameState = ['', '', '', '', '', '', '', '', ''];
-            gameActive = true;
-            message.textContent = `Player X's turn`;
-            document.querySelectorAll('.cell').forEach(cell => {
-                cell.textContent = '';
-                cell.classList.remove('x', 'o');
-            });
-
-            // Play reset sound
-            playSound('reset');
-        }
-
-        // Initialize the board
-        function initBoard() {
-            for (let i = 0; i < 9; i++) {
-                const cell = document.createElement('div');
-                cell.classList.add('cell');
-                cell.setAttribute('data-index', i);
-                cell.addEventListener('click', handleCellClick);
-                board.appendChild(cell);
-            }
-        }
-
-        // Sound toggle functionality
-        soundIndicator.addEventListener('click', () => {
-            soundEnabled = !soundEnabled;
-            soundIndicator.textContent = `Sound: ${soundEnabled ? 'On' : 'Off'}`;
-            soundIndicator.style.backgroundColor = soundEnabled ? 'rgba(0, 0, 0, 0.7)' : 'rgba(0, 0, 0, 0.4)';
-        });
-
-        resetBtn.addEventListener('click', resetGame);
-
-        // Start the game
-        initBoard();
-    </script>
+    <script src="js/assets.js"></script>
+    <script src="js/input.js"></script>
+    <script src="js/player.js"></script>
+    <script src="js/enemy.js"></script>
+    <script src="js/bullet.js"></script>
+    <script src="js/states.js"></script>
+    <script src="js/game.js"></script>
 </body>
 </html>
